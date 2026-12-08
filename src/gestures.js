@@ -63,9 +63,11 @@ export class HandGestureController {
     this.globalCooldownUntil = 0; // Post-action cool-off so lowering hand never mis-fires
     this.triggerFlashUntil = 0;
 
-    // Single-finger orbit tracking
+    // Orbit tracking (separate trackers for 1-finger orbit vs post-confirm locked-pose orbit)
     this.prevPointerX = null;
     this.prevPointerY = null;
+    this.prevLockedX = null;
+    this.prevLockedY = null;
   }
 
   togglePrivacy() {
@@ -82,6 +84,8 @@ export class HandGestureController {
     this.unlockReleaseStartMs = 0;
     this.prevPointerX = null;
     this.prevPointerY = null;
+    this.prevLockedX = null;
+    this.prevLockedY = null;
   }
 
   async toggle(videoEl, canvasEl) {
@@ -420,13 +424,28 @@ export class HandGestureController {
     this.prevPointerY = null;
 
     // 2. Unlock logic: if a gesture is currently latched, keep it locked until user cleanly leaves that pose for 260ms
+    //    AND while holding the locked pose, moving the hand smoothly orbits the 3D camera!
     if (this.lockedGesture !== 'NONE') {
       if (pose === this.lockedGesture) {
         this.unlockReleaseStartMs = 0;
         this.candidateGesture = 'NONE';
         this.candidateProgress = 0;
-        return; // Holding the same pose NEVER re-triggers!
+
+        const hx = 1 - lm[9].x;
+        const hy = lm[9].y;
+        if (this.prevLockedX !== null) {
+          const dx = hx - this.prevLockedX;
+          const dy = hy - this.prevLockedY;
+          if (Math.abs(dx) > 0.004 || Math.abs(dy) > 0.004) {
+            this.cb.onHandMove?.(dx, dy);
+          }
+        }
+        this.prevLockedX = hx;
+        this.prevLockedY = hy;
+        return; // Holding the same pose orbits smoothly and NEVER re-triggers!
       } else {
+        this.prevLockedX = null;
+        this.prevLockedY = null;
         if (this.unlockReleaseStartMs === 0) {
           this.unlockReleaseStartMs = nowMs;
         }
@@ -477,13 +496,15 @@ export class HandGestureController {
       return;
     }
 
-    // 6. CONFIRMED! Execute ONCE, latch lockedGesture so holding never repeats, and start brief cooldown
+    // 6. CONFIRMED! Execute ONCE, latch lockedGesture (keeping hand position ready for seamless post-lock orbit)
     this.lockedGesture = pose;
     this.unlockReleaseStartMs = 0;
     this.candidateGesture = 'NONE';
     this.candidateProgress = 0;
     this.globalCooldownUntil = nowMs + 650;
     this.triggerFlashUntil = nowMs + 420;
+    this.prevLockedX = 1 - lm[9].x;
+    this.prevLockedY = lm[9].y;
 
     this.cb.onBadge?.(cfg.label);
 
