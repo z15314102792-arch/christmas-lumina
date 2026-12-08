@@ -294,20 +294,21 @@ body {
   }
 }
 
-/* Optional AI Hand Gesture preview card */
+/* Optional AI Hand Gesture preview card (portrait aspect ratio matches phone front camera cleanly) */
 .gesture-hud {
   position: fixed;
   top: calc(max(16px, env(safe-area-inset-top)) + 52px);
-  right: 16px;
-  width: 124px;
+  right: 14px;
+  width: 108px;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid rgba(255, 224, 145, 0.35);
-  background: rgba(6, 10, 22, 0.72);
+  background: rgba(5, 9, 20, 0.78);
   backdrop-filter: blur(10px);
   z-index: 11;
   display: none;
   flex-direction: column;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
 }
 
 .gesture-hud.visible {
@@ -315,8 +316,8 @@ body {
 }
 
 .gesture-hud canvas {
-  width: 124px;
-  height: 92px;
+  width: 108px;
+  height: 132px;
   display: block;
 }
 

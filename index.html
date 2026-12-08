@@ -28,12 +28,12 @@
       </div>
     </header>
 
-    <!-- Optional AI Hand Gesture preview with toggleable privacy mosaic -->
+    <!-- Optional AI Hand Gesture preview with pure-skeleton privacy blur -->
     <div class="gesture-hud" id="gestureHud">
       <video id="gestureVideo" playsinline muted></video>
-      <canvas id="gestureCanvas" width="160" height="120"></canvas>
+      <canvas id="gestureCanvas" width="180" height="220"></canvas>
       <div class="gesture-badge" id="gestureBadge">隔空识别中</div>
-      <button class="privacy-toggle active" id="btnPrivacy" type="button">🔒 隐私打码：开</button>
+      <button class="privacy-toggle active" id="btnPrivacy" type="button">🔒 纯骨架打码：开</button>
     </div>
 
     <!-- Right quick-action tricks rail -->
@@ -98,7 +98,7 @@
           </li>
           <li>
             <span class="g-ico">✋</span>
-            <div><strong>AI 隔空控（可选）</strong>：张掌爆星河、握拳聚树、比耶 ✌️ 变身炽心、捏合 👌 放烟花</div>
+            <div><strong>AI 隔空控（可选）</strong>：张掌爆星河、握拳聚树、<strong>左/右挥手</strong>或<strong>比耶 ✌️ / 三指 🤟</strong> 切下/上一形态、捏合 👌 放烟花（默认开启纯骨架隐私打码）</div>
           </li>
         </ul>
         <button class="guide-close" id="btnGuideClose">进入星穹</button>

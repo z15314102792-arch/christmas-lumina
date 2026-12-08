@@ -25,8 +25,8 @@ export const SHAPE_MODES = [
     auroraB: '#ff7096',
     starScale: 0.36,
     starY: 0.3,
-    pointBoost: 1.52,
-    brightBoost: 1.55,
+    pointBoost: 1.24,
+    brightBoost: 1.22,
     ornScale: 0.4,
     globeAlpha: 0.0,
     coreGlowAlpha: 0.25,
@@ -40,8 +40,8 @@ export const SHAPE_MODES = [
     auroraB: '#6be0ff',
     starScale: 0.56,
     starY: 2.38,
-    pointBoost: 1.46,
-    brightBoost: 1.52,
+    pointBoost: 1.22,
+    brightBoost: 1.18,
     ornScale: 0.34,
     globeAlpha: 1.0,
     coreGlowAlpha: 0.0,
@@ -55,8 +55,8 @@ export const SHAPE_MODES = [
     auroraB: '#60c8ff',
     starScale: 0.0,
     starY: 0.2,
-    pointBoost: 1.62,
-    brightBoost: 1.72,
+    pointBoost: 1.28,
+    brightBoost: 1.28,
     ornScale: 0.36,
     globeAlpha: 0.0,
     coreGlowAlpha: 1.0,
@@ -70,8 +70,8 @@ export const SHAPE_MODES = [
     auroraB: '#f7c35c',
     starScale: 0.62,
     starY: 3.1,
-    pointBoost: 1.48,
-    brightBoost: 1.56,
+    pointBoost: 1.24,
+    brightBoost: 1.16,
     ornScale: 0.42,
     globeAlpha: 0.0,
     coreGlowAlpha: 0.18,
@@ -381,8 +381,8 @@ export function buildParticleFormations(count) {
         setColor(col, i3, rand() < 0.5 ? '#7dd3fc' : '#e879f9', 0.06, rand);
       }
 
-      // Dramatic 62-degree showcase tilt facing the mobile viewer so spiral arms read immediately!
-      const tilt = 1.06;
+      // Keep galaxy gently tilted so from EVERY 360° orbit angle + elevated camera pitch it reads as a grand open spiral!
+      const tilt = 0.24;
       const cosT = Math.cos(tilt);
       const sinT = Math.sin(tilt);
       p[i3] = gx;
@@ -391,75 +391,121 @@ export function buildParticleFormations(count) {
     }
 
     // ========================================================
-    // 5. MIRACLE GIFT (Razor-Crisp Glowing Red-Gold Box + Thick Ribbons + 3D Bow + Fountain)
+    // 5. MIRACLE GIFT (Tilted Floating Open-Lid Luxury Box + Swirling Starlight Emergence)
     // ========================================================
     {
       const p = formations.gift;
       const col = colors.gift;
       const role = rand();
-      const half = 2.15;
+      const half = 1.82;
+      const baseH = 1.45;
+      let gx = 0,
+        gy = 0,
+        gz = 0;
+
       if (role < 0.24) {
-        // Crisp luminous golden-red wireframe edges of the cube so box structure pops cleanly!
+        // Sculpted golden wireframe edges of the open gift box base (clean silhouette, never muddy)
         const edge = Math.floor(rand() * 12);
-        const s = (rand() * 2 - 1) * half;
-        const e1 = edge % 4;
-        const sx = e1 === 0 || e1 === 1 ? half : -half;
-        const sy = e1 === 0 || e1 === 2 ? half : -half;
+        const s = (rand() * 2 - 1);
         let x, y, z;
-        if (edge < 4) { x = sx; y = sy; z = s; }
-        else if (edge < 8) { x = sx; y = s; z = sy; }
-        else { x = s; y = sx; z = sy; }
-        p[i3] = x + (rand() - 0.5) * 0.06;
-        p[i3 + 1] = y - 0.65 + (rand() - 0.5) * 0.06;
-        p[i3 + 2] = z + (rand() - 0.5) * 0.06;
-        setColor(col, i3, '#ffdf85', 0.04, rand);
-      } else if (role < 0.64) {
-        // Cube faces + bold golden cross ribbons
-        const face = Math.floor(rand() * 6);
-        const u = (rand() * 2 - 1) * half;
-        const v = (rand() * 2 - 1) * half;
-        let x = 0, y = 0, z = 0;
-        if (face === 0) { x = half; y = u; z = v; }
-        else if (face === 1) { x = -half; y = u; z = v; }
-        else if (face === 2) { x = u; y = half; z = v; }
-        else if (face === 3) { x = u; y = -half; z = v; }
-        else if (face === 4) { x = u; y = v; z = half; }
-        else { x = u; y = v; z = -half; }
-
-        const onRibbon = Math.abs(x) < 0.48 || Math.abs(z) < 0.48;
-        p[i3] = x;
-        p[i3 + 1] = y - 0.65;
-        p[i3 + 2] = z;
-
-        if (onRibbon) {
-          setColor(col, i3, rand() < 0.5 ? '#fff1a8' : '#ffc947', 0.04, rand);
+        if (edge < 4) {
+          // 4 vertical pillars
+          x = (edge % 2 === 0 ? 1 : -1) * half;
+          z = (edge < 2 ? 1 : -1) * half;
+          y = s * baseH - 1.15;
+        } else if (edge < 8) {
+          // Top & bottom X-bars
+          const k = edge - 4;
+          x = s * half;
+          y = (k % 2 === 0 ? baseH : -baseH) - 1.15;
+          z = (k < 2 ? 1 : -1) * half;
         } else {
-          setColor(col, i3, rand() < 0.6 ? '#e11d48' : '#be123c', 0.06, rand);
+          // Top & bottom Z-bars
+          const k = edge - 8;
+          z = s * half;
+          y = (k % 2 === 0 ? baseH : -baseH) - 1.15;
+          x = (k < 2 ? 1 : -1) * half;
         }
-      } else if (role < 0.84) {
-        // Bold sculpted 3D double-loop golden bow on top
-        const loop = i % 4;
-        const baseA = (loop * Math.PI) / 2 + Math.PI / 4;
-        const t = rand() * Math.PI * 2;
-        const lx = Math.cos(t) * 0.78 + 0.88;
-        const ly = Math.sin(t) * 0.68 + 0.55;
-        const lz = (rand() - 0.5) * 0.3;
-        p[i3] = lx * Math.cos(baseA) - lz * Math.sin(baseA);
-        p[i3 + 1] = ly + half - 0.62;
-        p[i3 + 2] = lx * Math.sin(baseA) + lz * Math.cos(baseA);
-        setColor(col, i3, rand() < 0.55 ? '#ffec99' : '#ffbe3d', 0.05, rand);
+        gx = x + (rand() - 0.5) * 0.04;
+        gy = y + (rand() - 0.5) * 0.04;
+        gz = z + (rand() - 0.5) * 0.04;
+        setColor(col, i3, '#ffe494', 0.04, rand);
+      } else if (role < 0.46) {
+        // Vertical luxury golden silk ribbon bands on all 4 side walls + subtle crimson shimmer
+        const wall = Math.floor(rand() * 4);
+        const isRibbon = rand() < 0.62;
+        const u = isRibbon ? (rand() * 2 - 1) * 0.34 : (rand() * 2 - 1) * half;
+        const v = (rand() * 2 - 1) * baseH;
+        if (wall === 0) { gx = half; gy = v - 1.15; gz = u; }
+        else if (wall === 1) { gx = -half; gy = v - 1.15; gz = u; }
+        else if (wall === 2) { gx = u; gy = v - 1.15; gz = half; }
+        else { gx = u; gy = v - 1.15; gz = -half; }
+
+        if (isRibbon) {
+          setColor(col, i3, rand() < 0.5 ? '#fff2b2' : '#ffca47', 0.04, rand);
+        } else {
+          setColor(col, i3, rand() < 0.6 ? '#be123c' : '#9f1239', 0.06, rand);
+        }
+      } else if (role < 0.64) {
+        // Floating tilted detached lid hovering gracefully above-left of the box + sculpted bow!
+        const lidHalf = 1.94;
+        const isBow = rand() < 0.48;
+        let lx, ly, lz;
+        if (!isBow) {
+          // Crisp rim & cross-ribbon of the floating lid
+          const onEdge = rand() < 0.6;
+          if (onEdge) {
+            const side = Math.floor(rand() * 4);
+            const t = (rand() * 2 - 1) * lidHalf;
+            lx = side < 2 ? t : (side === 2 ? lidHalf : -lidHalf);
+            lz = side >= 2 ? t : (side === 0 ? lidHalf : -lidHalf);
+            ly = (rand() - 0.5) * 0.24;
+          } else {
+            const axis = rand() < 0.5;
+            lx = axis ? (rand() * 2 - 1) * lidHalf : (rand() * 2 - 1) * 0.32;
+            lz = axis ? (rand() * 2 - 1) * 0.32 : (rand() * 2 - 1) * lidHalf;
+            ly = 0.14;
+          }
+          setColor(col, i3, rand() < 0.55 ? '#ffdf85' : '#e11d48', 0.05, rand);
+        } else {
+          // Graceful double-loop bow perched atop the floating lid
+          const loop = i % 4;
+          const baseA = (loop * Math.PI) / 2 + Math.PI / 4;
+          const t = rand() * Math.PI * 2;
+          const bx = Math.cos(t) * 0.64 + 0.72;
+          const by = Math.sin(t) * 0.52 + 0.58;
+          const bz = (rand() - 0.5) * 0.24;
+          lx = bx * Math.cos(baseA) - bz * Math.sin(baseA);
+          ly = by;
+          lz = bx * Math.sin(baseA) + bz * Math.cos(baseA);
+          setColor(col, i3, rand() < 0.5 ? '#fff3b0' : '#ffc947', 0.04, rand);
+        }
+        // Tilt the floating lid playfully as if magically popping open!
+        const lidTilt = 0.38;
+        gx = lx * Math.cos(lidTilt) - ly * Math.sin(lidTilt) - 0.65;
+        gy = lx * Math.sin(lidTilt) + ly * Math.cos(lidTilt) + 1.45;
+        gz = lz;
       } else {
-        // Celebratory golden stardust fountain erupting above the bow
-        const t = rand();
-        const a = rand() * Math.PI * 2;
-        const spread = Math.pow(t, 0.72) * 3.1;
-        const arcY = 2.05 + t * 3.3 - Math.pow(t, 2.2) * 1.9;
-        p[i3] = Math.cos(a) * spread;
-        p[i3 + 1] = arcY - 0.15;
-        p[i3 + 2] = Math.sin(a) * spread;
-        const fPal = ['#fff2a8', '#ffd166', '#ff6b93', '#7ce8ff'];
-        setColor(col, i3, fPal[Math.floor(rand() * fPal.length)], 0.06, rand);
+        // Magical twin-helix stardust galaxy & floating stars erupting upward out of the open box!
+        const h = Math.pow(rand(), 0.75);
+        const strand = i % 2;
+        const spiralAngle = h * Math.PI * 5.2 + strand * Math.PI + (rand() - 0.5) * 0.45;
+        const radius = 0.35 + Math.pow(h, 0.85) * 2.35 + (rand() - 0.5) * 0.28;
+        gx = Math.cos(spiralAngle) * radius;
+        gy = -0.25 + h * 4.75;
+        gz = Math.sin(spiralAngle) * radius;
+        const magicPal = ['#fff5bd', '#ffd166', '#ff85b3', '#7ce8ff', '#c4b5fd'];
+        setColor(col, i3, magicPal[Math.floor(rand() * magicPal.length)], 0.06, rand);
       }
+
+      // Gentle 3/4 isometric showcase tilt so cube depth looks architectural and premium
+      const yaw = 0.46;
+      const pitch = 0.16;
+      const rx = gx * Math.cos(yaw) - gz * Math.sin(yaw);
+      const rz = gx * Math.sin(yaw) + gz * Math.cos(yaw);
+      p[i3] = rx;
+      p[i3 + 1] = gy * Math.cos(pitch) - rz * Math.sin(pitch) + 0.15;
+      p[i3 + 2] = gy * Math.sin(pitch) + rz * Math.cos(pitch);
     }
   }
 
@@ -529,7 +575,7 @@ export function buildOrnamentTargets(count) {
       const gx = Math.cos(ang) * dist;
       const gz = Math.sin(ang) * dist;
       const gy = (rand() - 0.5) * 0.5;
-      const tilt = 1.06;
+      const tilt = 0.24;
       targets.galaxy[i3] = gx;
       targets.galaxy[i3 + 1] = gy * Math.cos(tilt) - gz * Math.sin(tilt) + 0.35;
       targets.galaxy[i3 + 2] = gy * Math.sin(tilt) + gz * Math.cos(tilt);

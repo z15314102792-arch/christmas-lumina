@@ -17,6 +17,7 @@ const PARTICLE_VERT = /* glsl */ `
   uniform vec3 uPointer3D;
   uniform float uPointerActive;
   uniform float uPointBoost;
+  uniform float uCamScale;
 
   attribute vec3 aPosTarget;
   attribute vec3 aColorA;
@@ -109,7 +110,7 @@ const PARTICLE_VERT = /* glsl */ `
     gl_Position = projectionMatrix * mvPosition;
 
     float sizeScale = aSize * uPointBoost * (1.0 + expEase * 0.26 + arc * 0.22 + uAttract * 0.18);
-    gl_PointSize = clamp(sizeScale * uPixelRatio * (44.0 / max(-mvPosition.z, 1.4)), 2.0, 26.0);
+    gl_PointSize = clamp(sizeScale * uPixelRatio * uCamScale * (42.0 / max(-mvPosition.z, 1.4)), 1.8, 24.0);
   }
 `;
 
@@ -252,6 +253,30 @@ const GLOBE_FRAG = /* glsl */ `
   }
 `;
 
+// Cinematic distant shooting-star ribbon shader (pinpoint hot head + exponential silky tail fade)
+const METEOR_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uAlpha;
+  varying vec2 vUv;
+
+  void main() {
+    if (uAlpha < 0.005) discard;
+    // vUv.y = 1 at head, 0 at tail end; vUv.x = 0.5 at beam spine
+    float dx = abs(vUv.x - 0.5) * 2.0;
+    float spine = exp(-dx * dx * 16.0);
+    float tailFade = pow(clamp(vUv.y, 0.0, 1.0), 2.8);
+    float tipDrop = smoothstep(1.0, 0.94, vUv.y);
+
+    // Pinpoint starlike head flare near vUv.y = 0.94
+    vec2 headDelta = vec2((vUv.x - 0.5) * 1.4, (vUv.y - 0.94) * 18.0);
+    float headCore = exp(-dot(headDelta, headDelta) * 14.0);
+
+    float intensity = (spine * tailFade * tipDrop * 0.92 + headCore * 1.65) * uAlpha;
+    vec3 col = mix(uColor, vec3(1.0, 0.99, 0.96), clamp(headCore * 0.85 + pow(vUv.y, 4.0) * 0.45, 0.0, 1.0));
+    gl_FragColor = vec4(col * intensity * 1.45, clamp(intensity, 0.0, 1.0));
+  }
+`;
+
 function createProceduralEnvMap(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
@@ -297,7 +322,7 @@ export class ChristmasLuminaEngine {
     this.targetYaw = 0.0;
     this.pitch = 0.14;
     this.targetPitch = 0.14;
-    this.camDist = this.isMobile ? 15.6 : 12.2;
+    this.camDist = this._computeIdealCamDist();
     this.targetCamDist = this.camDist;
     this.autoRotateSpeed = 0.24;
     this.gyroOffsetX = 0;
@@ -358,6 +383,20 @@ export class ChristmasLuminaEngine {
     }, 350);
 
     this._animate();
+  }
+
+  // Ensures full 3D formations (Globe, Galaxy, Tree, Heart, Gift) fit cleanly inside narrow portrait phones!
+  _computeIdealCamDist() {
+    const w = Math.max(window.innerWidth, 1);
+    const h = Math.max(window.innerHeight, 1);
+    const aspect = w / h;
+    const vFovRad = THREE.MathUtils.degToRad(46);
+    const halfTanV = Math.tan(vFovRad / 2);
+    const halfTanH = halfTanV * aspect;
+    // Keep horizontal radius >= 4.45 units and vertical radius >= 5.2 units with breathing margin
+    const distW = 4.45 / Math.max(halfTanH, 0.14);
+    const distH = 5.3 / halfTanV;
+    return THREE.MathUtils.clamp(Math.max(distW, distH), 12.2, 24.5);
   }
 
   _initRenderer() {
@@ -528,6 +567,7 @@ export class ChristmasLuminaEngine {
       uPointerActive: { value: 0.0 },
       uPointBoost: { value: this.currentPointBoost },
       uBrightBoost: { value: this.currentBrightBoost },
+      uCamScale: { value: this.camDist / 13.2 },
     };
 
     const mat = new THREE.ShaderMaterial({
@@ -746,11 +786,11 @@ export class ChristmasLuminaEngine {
     geo.setAttribute('color', new THREE.BufferAttribute(this.fxCol, 3));
 
     const mat = new THREE.PointsMaterial({
-      size: 0.44,
+      size: 0.3,
       map: this._sparkTexture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.98,
+      opacity: 0.95,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
@@ -759,72 +799,66 @@ export class ChristmasLuminaEngine {
   }
 
   /**
-   * True 3D Glowing Volumetric Meteors (Bright Comet Head + Tapered Luminous Tail Cone + Stardust Trail)
+   * Cinematic Deep-Sky Distant Shooting Stars (Ultra-thin GLSL gradient trails in starry sky)
    */
   _initShootingStars() {
     this.meteors = [];
-    const headGeo = new THREE.SphereGeometry(0.11, 10, 10);
-    // Cone pointing along +Y; we orient it backward along -velocity so the wide end meets the head!
-    const tailGeo = new THREE.ConeGeometry(0.095, 3.6, 8, 1, true);
-    tailGeo.translate(0, -1.8, 0); // base at y=0 (head), tip at y=-3.6
+    // Slender ribbon plane: width 0.24, length 11.5 (distant perspective makes it razor-fine & silky)
+    const ribbonGeo = new THREE.PlaneGeometry(0.26, 11.5, 1, 1);
+    ribbonGeo.translate(0, -5.4, 0); // head at y≈0, tail extending backward to -11.15
 
-    const meteorColors = ['#fff2a6', '#8beeff', '#ffd166', '#ffb4d8', '#b8f2ff'];
+    const meteorColors = ['#fff2c2', '#9ceeff', '#ffe08a', '#ffd1e3', '#c8f4ff'];
 
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 22; i++) {
       const hex = meteorColors[i % meteorColors.length];
-      const group = new THREE.Group();
-      const headMat = new THREE.MeshBasicMaterial({
-        color: '#ffffff',
+      const uniforms = {
+        uColor: { value: new THREE.Color(hex) },
+        uAlpha: { value: 0 },
+      };
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: AURORA_VERT,
+        fragmentShader: METEOR_FRAG,
+        uniforms,
         transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
-      });
-      const tailMat = new THREE.MeshBasicMaterial({
-        color: hex,
-        transparent: true,
-        opacity: 0,
         blending: THREE.AdditiveBlending,
-        depthWrite: false,
         side: THREE.DoubleSide,
       });
-      const head = new THREE.Mesh(headGeo, headMat);
-      const tail = new THREE.Mesh(tailGeo, tailMat);
-      group.add(head, tail);
-      group.visible = false;
-      this.scene.add(group);
+      const mesh = new THREE.Mesh(ribbonGeo, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
 
       this.meteors.push({
-        group,
-        headMat,
-        tailMat,
+        mesh,
+        uniforms,
         colorHex: hex,
         active: false,
         pos: new THREE.Vector3(),
         vel: new THREE.Vector3(),
         life: 0,
         maxLife: 1,
-        trailTimer: 0,
       });
     }
   }
 
-  // Spawn a dramatic glowing 3D meteor directly across the current camera view!
+  // Spawn an ultra-refined distant shooting star high across the deep starry sky backdrop
   _spawnMeteor(m, dramatic = false) {
     m.active = true;
     m.life = 0;
-    m.maxLife = dramatic ? 0.85 + Math.random() * 0.55 : 0.75 + Math.random() * 0.45;
-    m.trailTimer = 0;
+    m.maxLife = dramatic ? 0.95 + Math.random() * 0.65 : 0.85 + Math.random() * 0.55;
 
-    // Build camera-aligned right/up/forward basis so meteors ALWAYS slash across screen regardless of orbit angle!
     const forward = new THREE.Vector3();
     this.camera.getWorldDirection(forward);
     const right = new THREE.Vector3().crossVectors(forward, this._upVec).normalize();
     const camUp = new THREE.Vector3().crossVectors(right, forward).normalize();
 
-    const depth = dramatic ? 8.5 + Math.random() * 9.5 : 13 + Math.random() * 11;
-    const startRight = dramatic ? 2.5 + Math.random() * 7.5 : -2 + Math.random() * 12;
-    const startUp = dramatic ? 2.6 + Math.random() * 5.8 : 4.2 + Math.random() * 4.5;
+    // Place deep in the starry backdrop (behind the 3D centerpiece) so meteors look truly celestial!
+    const depth = this.camDist + (dramatic ? 14 + Math.random() * 18 : 18 + Math.random() * 18);
+    const halfVisW = depth * Math.tan(THREE.MathUtils.degToRad(23)) * this.camera.aspect;
+    const halfVisH = depth * Math.tan(THREE.MathUtils.degToRad(23));
+
+    const startRight = (Math.random() * 1.5 - 0.15) * halfVisW;
+    const startUp = (0.28 + Math.random() * 0.82) * halfVisH;
 
     m.pos
       .copy(this.camera.position)
@@ -832,39 +866,19 @@ export class ChristmasLuminaEngine {
       .addScaledVector(right, startRight)
       .addScaledVector(camUp, startUp);
 
-    const speed = dramatic ? 14.5 + Math.random() * 8.5 : 12 + Math.random() * 6;
+    // Unified radiant angle (like a real Perseid/Geminid meteor shower!)
+    const speed = dramatic ? 26 + Math.random() * 14 : 22 + Math.random() * 10;
     m.vel
       .copy(right)
-      .multiplyScalar(-0.88 - Math.random() * 0.25)
-      .addScaledVector(camUp, -0.58 - Math.random() * 0.28)
-      .addScaledVector(forward, (Math.random() - 0.5) * 0.2)
+      .multiplyScalar(-0.82 - (Math.random() - 0.5) * 0.08)
+      .addScaledVector(camUp, -0.57 - (Math.random() - 0.5) * 0.08)
       .normalize()
       .multiplyScalar(speed);
 
-    const scale = dramatic ? 1.15 + Math.random() * 0.65 : 0.75 + Math.random() * 0.45;
-    m.group.scale.set(scale, scale, scale);
-    m.group.position.copy(m.pos);
-    this._tempDir.copy(m.vel).normalize();
-    m.group.quaternion.setFromUnitVectors(this._upVec, this._tempDir);
-    m.group.visible = true;
-  }
-
-  _emitMeteorSpark(pos, hex) {
-    const idx = this.fxCursor;
-    this.fxCursor = (this.fxCursor + 1) % this.fxMax;
-    const i3 = idx * 3;
-    this.fxPos[i3] = pos.x + (Math.random() - 0.5) * 0.14;
-    this.fxPos[i3 + 1] = pos.y + (Math.random() - 0.5) * 0.14;
-    this.fxPos[i3 + 2] = pos.z + (Math.random() - 0.5) * 0.14;
-    this.fxVel[i3] = (Math.random() - 0.5) * 0.8;
-    this.fxVel[i3 + 1] = (Math.random() - 0.5) * 0.8;
-    this.fxVel[i3 + 2] = (Math.random() - 0.5) * 0.8;
-    const c = new THREE.Color(hex);
-    this.fxCol[i3] = c.r * 1.35;
-    this.fxCol[i3 + 1] = c.g * 1.35;
-    this.fxCol[i3 + 2] = c.b * 1.35;
-    this.fxMaxLife[idx] = 0.42 + Math.random() * 0.35;
-    this.fxLife[idx] = this.fxMaxLife[idx];
+    const lenScale = dramatic ? 0.85 + Math.random() * 0.75 : 0.65 + Math.random() * 0.45;
+    m.mesh.scale.set(0.85 + Math.random() * 0.35, lenScale, 1);
+    m.mesh.position.copy(m.pos);
+    m.mesh.visible = true;
   }
 
   // =========================================================================
@@ -905,6 +919,9 @@ export class ChristmasLuminaEngine {
     this.targetAuroraA.set(nextMode.auroraA);
     this.targetAuroraB.set(nextMode.auroraB);
 
+    // Smoothly elevate camera to a majestic overhead angle for Nebula Galaxy so all 4 spiral arms shine from 360°!
+    this.targetPitch = nextMode.id === 'galaxy' ? 0.72 : 0.16;
+
     if (this.targetExplode > 0.55) {
       this.targetExplode = 0.0;
     }
@@ -933,7 +950,7 @@ export class ChristmasLuminaEngine {
   }
 
   zoomBy(delta) {
-    this.targetCamDist = THREE.MathUtils.clamp(this.targetCamDist + delta, 6.5, 21.5);
+    this.targetCamDist = THREE.MathUtils.clamp(this.targetCamDist + delta, 8.0, 32.0);
   }
 
   setGyroTilt(nx, ny) {
@@ -1010,16 +1027,16 @@ export class ChristmasLuminaEngine {
     if (origin) {
       center = origin.clone();
     } else {
-      // Spawn cleanly in front-upper camera view so every firework is unmissable!
-      const forward = new THREE.Vector3();
-      this.camera.getWorldDirection(forward);
-      const right = new THREE.Vector3().crossVectors(forward, this._upVec).normalize();
-      const camUp = new THREE.Vector3().crossVectors(right, forward).normalize();
-      center = this.camera.position
-        .clone()
-        .addScaledVector(forward, this.camDist * 0.72)
-        .addScaledVector(right, (Math.random() - 0.5) * 5.8)
-        .addScaledVector(camUp, 1.2 + Math.random() * 3.6);
+    // Spawn gracefully in upper distant sky above the centerpiece
+    const forward = new THREE.Vector3();
+    this.camera.getWorldDirection(forward);
+    const right = new THREE.Vector3().crossVectors(forward, this._upVec).normalize();
+    const camUp = new THREE.Vector3().crossVectors(right, forward).normalize();
+    center = this.camera.position
+      .clone()
+      .addScaledVector(forward, this.camDist * 1.15)
+      .addScaledVector(right, (Math.random() - 0.5) * 7.2)
+      .addScaledVector(camUp, 2.2 + Math.random() * 4.2);
     }
 
     const palettes = [
@@ -1064,20 +1081,20 @@ export class ChristmasLuminaEngine {
    * Unmissable 3-second Meteor Shower + 5-Burst Aurora Fireworks + Blizzard Boost
    */
   triggerMeteorBlizzard() {
-    this.blizzardBoost = 1.25;
-    this.auroraFlash = 1.0;
-    this.shakeIntensity = Math.max(this.shakeIntensity, 0.24);
+    this.blizzardBoost = 1.05;
+    this.auroraFlash = 0.9;
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.14);
 
-    // Wave of 18 dramatic glowing 3D meteors slashing across the sky over 2.6 seconds
+    // Refined distant Geminid-style meteor shower (22 silky streaks over 3.2 seconds)
     this.meteors.forEach((m, idx) => {
-      const delay = idx < 4 ? idx * 75 : 260 + (idx - 4) * 145;
+      const delay = idx < 5 ? idx * 95 : 420 + (idx - 5) * 165;
       setTimeout(() => this._spawnMeteor(m, true), delay);
     });
 
-    // 5 big celebratory fireworks across upper sky
-    const fwDelays = [40, 320, 680, 1150, 1650];
+    // 4 delicate distant high-sky golden fireworks
+    const fwDelays = [120, 620, 1250, 1950];
     fwDelays.forEach((d) => {
-      setTimeout(() => this.spawnFirework(null, 220), d);
+      setTimeout(() => this.spawnFirework(null, 170), d);
     });
   }
 
@@ -1086,6 +1103,7 @@ export class ChristmasLuminaEngine {
     const h = window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.targetCamDist = this._computeIdealCamDist();
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this.bloomPass.setSize(w, h);
@@ -1155,6 +1173,7 @@ export class ChristmasLuminaEngine {
     this.particleUniforms.uPointerActive.value = this.pointerActive;
     this.particleUniforms.uPointBoost.value = this.currentPointBoost;
     this.particleUniforms.uBrightBoost.value = this.currentBrightBoost;
+    this.particleUniforms.uCamScale.value = Math.pow(Math.max(1.0, this.camDist / 13.2), 0.52);
 
     // 3. Crystal Globe & Galaxy Core overlays
     this.globeUniforms.uTime.value = t;
@@ -1299,31 +1318,38 @@ export class ChristmasLuminaEngine {
       this.fxPoints.geometry.attributes.color.needsUpdate = true;
     }
 
-    // 10. Volumetric 3D Shooting Stars
+    // 10. Cinematic Distant Shooting Stars (billboarded ribbon aligned cleanly along velocity!)
     if (Math.random() < dt * 0.45) {
       const idle = this.meteors.find((m) => !m.active);
       if (idle) this._spawnMeteor(idle, false);
     }
+    const camToMeteor = new THREE.Vector3();
+    const meteorSide = new THREE.Vector3();
+    const meteorNormal = new THREE.Vector3();
+    const basisMat = new THREE.Matrix4();
+
     for (const m of this.meteors) {
       if (!m.active) continue;
       m.life += dt;
       if (m.life >= m.maxLife) {
         m.active = false;
-        m.group.visible = false;
+        m.mesh.visible = false;
         continue;
       }
       m.pos.addScaledVector(m.vel, dt);
-      m.group.position.copy(m.pos);
-      const env = Math.sin((m.life / m.maxLife) * Math.PI);
-      m.headMat.opacity = Math.min(1, env * 1.4);
-      m.tailMat.opacity = env * 0.85;
+      m.mesh.position.copy(m.pos);
 
-      // Shed sparkling golden dust along the meteor path
-      m.trailTimer += dt;
-      if (m.trailTimer > 0.024) {
-        m.trailTimer = 0;
-        this._emitMeteorSpark(m.pos, m.colorHex);
-      }
+      // Billboard ribbon width to face camera while keeping Y axis locked to meteor velocity!
+      this._tempDir.copy(m.vel).normalize();
+      camToMeteor.subVectors(this.camera.position, m.pos).normalize();
+      meteorSide.crossVectors(this._tempDir, camToMeteor).normalize();
+      meteorNormal.crossVectors(meteorSide, this._tempDir).normalize();
+      basisMat.makeBasis(meteorSide, this._tempDir, meteorNormal);
+      m.mesh.quaternion.setFromRotationMatrix(basisMat);
+
+      const p = m.life / m.maxLife;
+      const env = Math.sin(p * Math.PI);
+      m.uniforms.uAlpha.value = Math.pow(env, 0.7);
     }
 
     this.bgStars.rotation.y = t * 0.012;

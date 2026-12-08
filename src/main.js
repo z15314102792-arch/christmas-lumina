@@ -203,10 +203,13 @@ const handCtrl = new HandGestureController({
     }
     gestureBadge.textContent = '✊ 握拳 · 聚拢成形';
   },
-  onVictory() {
-    const next = engine.modeIndex === 1 ? 0 : 1;
-    switchMode(next);
-    gestureBadge.textContent = next === 1 ? '✌️ 比耶 · 星云炽心' : '✌️ 比耶 · 星穹圣树';
+  onNextShape(label) {
+    switchMode(engine.modeIndex + 1);
+    gestureBadge.textContent = label || '✌️ 下一形态';
+  },
+  onPrevShape(label) {
+    switchMode(engine.modeIndex - 1);
+    gestureBadge.textContent = label || '🤟 上一形态';
   },
   onPinch() {
     engine.spawnFirework();
@@ -230,8 +233,8 @@ btnHand.addEventListener('click', async () => {
 btnPrivacy.addEventListener('click', () => {
   const on = handCtrl.togglePrivacy();
   btnPrivacy.classList.toggle('active', on);
-  btnPrivacy.textContent = on ? '🔒 隐私打码：开' : '🔓 隐私打码：关';
-  showToast(on ? '🔒 人物已重度打码，仅清晰显示手势' : '🔓 已切换为清晰摄像头画面', 2000);
+  btnPrivacy.textContent = on ? '🔒 纯骨架打码：开' : '🔓 原画预览：开';
+  showToast(on ? '🔒 背景已全模糊打码，仅显示手部骨架' : '🔓 已切换为清晰摄像头原画', 2000);
 });
 
 // ============================================================================
