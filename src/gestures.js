@@ -1,6 +1,7 @@
 /**
  * Optional On-Demand AI Hand Gesture Controller (MediaPipe Tasks Vision)
- * Loaded lazily ONLY when the user taps the "隔空手势" button, keeping initial load blazing fast.
+ * Features toggleable Privacy Mosaic Mode (ON by default):
+ * Heavily pixelates/masks person & background while keeping hand gestures crystal clear.
  */
 const VISION_CDN_LIST = [
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs',
@@ -16,17 +17,27 @@ export class HandGestureController {
     this.cb = callbacks;
     this.active = false;
     this.loading = false;
+    this.privacyMode = true; // Privacy mosaic ON by default!
     this.handLandmarker = null;
     this.stream = null;
     this.videoEl = null;
     this.canvasEl = null;
     this.ctx = null;
+    this.mosaicCanvas = document.createElement('canvas');
+    this.mosaicCanvas.width = 16;
+    this.mosaicCanvas.height = 12;
+    this.mosaicCtx = this.mosaicCanvas.getContext('2d');
     this.rafId = null;
     this.lastVideoTime = -1;
     this.lastGesture = '';
     this.lastActionTime = 0;
     this.prevHandX = null;
     this.prevHandY = null;
+  }
+
+  togglePrivacy() {
+    this.privacyMode = !this.privacyMode;
+    return this.privacyMode;
   }
 
   async toggle(videoEl, canvasEl) {
@@ -39,15 +50,25 @@ export class HandGestureController {
     this.videoEl = videoEl;
     this.canvasEl = canvasEl;
     this.ctx = canvasEl.getContext('2d');
+
+    // Check HTTPS / Secure Context before calling getUserMedia so mobile offline users get a clear guide!
+    const proto = window.location.protocol;
+    if (!window.isSecureContext || proto === 'file:' || proto === 'content:') {
+      this.cb.onError?.(
+        '离线文件会被手机禁用摄像头，请打开 HTTPS 在线链接体验隔空控'
+      );
+      return false;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      this.cb.onError?.('当前内置浏览器不支持摄像头，请点右上角用系统浏览器打开');
+      return false;
+    }
+
     this.loading = true;
-    this.cb.onStatus?.('正在唤醒隔空手势引擎...');
+    this.cb.onStatus?.('正在请求前置摄像头权限...');
 
     try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('当前浏览器不支持摄像头访问，请使用 HTTPS 手机浏览器打开');
-      }
-
-      // 1. Request front camera first so user sees immediate feedback
       this.stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
@@ -59,9 +80,8 @@ export class HandGestureController {
       this.videoEl.srcObject = this.stream;
       await this.videoEl.play();
 
-      // 2. Lazy-load MediaPipe HandLandmarker
       if (!this.handLandmarker) {
-        this.cb.onStatus?.('加载 AI 手势模型中...');
+        this.cb.onStatus?.('加载 AI 手势识别模型中...');
         let visionMod = null;
         for (const url of VISION_CDN_LIST) {
           try {
@@ -72,7 +92,7 @@ export class HandGestureController {
           }
         }
         if (!visionMod) {
-          throw new Error('手势模型 CDN 加载失败（可继续畅玩触屏手法）');
+          throw new Error('手势模型下载超时，请稍后重试（触屏手法不受影响）');
         }
         const { FilesetResolver, HandLandmarker } = visionMod;
         const fileset = await FilesetResolver.forVisionTasks(WASM_CDN);
@@ -90,13 +110,19 @@ export class HandGestureController {
       this.loading = false;
       this.prevHandX = null;
       this.prevHandY = null;
-      this.cb.onStatus?.('隔空手势就绪 · 张掌爆星河 / 握拳聚树');
+      this.cb.onStatus?.('隔空控已就绪 · 隐私打码已开启');
       this._loop();
       return true;
     } catch (err) {
       this.loading = false;
       this.stop();
-      this.cb.onError?.(err?.message || '无法开启隔空手势，已保持触屏模式');
+      let friendly = err?.message || '无法开启摄像头';
+      if (err?.name === 'NotAllowedError' || /denied|permission/i.test(friendly)) {
+        friendly = '摄像头权限被拒绝：请在手机浏览器地址栏/设置中允许相机权限后重试';
+      } else if (err?.name === 'NotFoundError') {
+        friendly = '未检测到可用摄像头设备';
+      }
+      this.cb.onError?.(friendly);
       return false;
     }
   }
@@ -143,18 +169,79 @@ export class HandGestureController {
   _drawPreview(result) {
     const w = this.canvasEl.width;
     const h = this.canvasEl.height;
-    this.ctx.clearRect(0, 0, w, h);
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, w, h);
 
-    // Mirrored faint camera feed
-    this.ctx.save();
-    this.ctx.scale(-1, 1);
-    this.ctx.globalAlpha = 0.35;
-    this.ctx.drawImage(this.videoEl, -w, 0, w, h);
-    this.ctx.restore();
+    const hasHand = result.landmarks && result.landmarks.length > 0;
+    const lm = hasHand ? result.landmarks[0] : null;
 
-    if (!result.landmarks || result.landmarks.length === 0) return;
+    if (this.privacyMode) {
+      // 1. Heavily pixelate entire person & room (16x12 mosaic blocks) + dark veil -> 100% hides face!
+      this.mosaicCtx.save();
+      this.mosaicCtx.scale(-1, 1);
+      this.mosaicCtx.drawImage(this.videoEl, -16, 0, 16, 12);
+      this.mosaicCtx.restore();
 
-    const lm = result.landmarks[0];
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(this.mosaicCanvas, 0, 0, w, h);
+      ctx.fillStyle = 'rgba(4, 8, 18, 0.58)';
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+
+      // 2. If a hand is detected, reveal ONLY the hand region cleanly inside a soft glowing mask!
+      if (lm) {
+        let minX = 1, maxX = 0, minY = 1, maxY = 0;
+        for (const p of lm) {
+          const mx = 1 - p.x;
+          if (mx < minX) minX = mx;
+          if (mx > maxX) maxX = mx;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const pad = 0.06;
+        const rx = Math.max(0, (minX - pad) * w);
+        const ry = Math.max(0, (minY - pad) * h);
+        const rw = Math.min(w - rx, (maxX - minX + pad * 2) * w);
+        const rh = Math.min(h - ry, (maxY - minY + pad * 2) * h);
+
+        const drawBox = () => {
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(rx, ry, rw, rh, 10);
+          } else {
+            ctx.rect(rx, ry, rw, rh);
+          }
+        };
+
+        ctx.save();
+        drawBox();
+        ctx.clip();
+        ctx.scale(-1, 1);
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(this.videoEl, -w, 0, w, h);
+        ctx.restore();
+
+        // Delicate gold halo frame around the unmasked hand
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 224, 130, 0.55)';
+        ctx.lineWidth = 1.2;
+        drawBox();
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      // Unmasked clear mirrored camera preview
+      ctx.save();
+      ctx.scale(-1, 1);
+      ctx.globalAlpha = 0.72;
+      ctx.drawImage(this.videoEl, -w, 0, w, h);
+      ctx.restore();
+    }
+
+    if (!lm) return;
+
     const connections = [
       [0, 1], [1, 2], [2, 3], [3, 4],
       [0, 5], [5, 6], [6, 7], [7, 8],
@@ -163,27 +250,26 @@ export class HandGestureController {
       [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
     ];
 
-    this.ctx.strokeStyle = 'rgba(255, 218, 128, 0.85)';
-    this.ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255, 222, 122, 0.95)';
+    ctx.lineWidth = 1.8;
     for (const [a, b] of connections) {
-      this.ctx.beginPath();
-      this.ctx.moveTo((1 - lm[a].x) * w, lm[a].y * h);
-      this.ctx.lineTo((1 - lm[b].x) * w, lm[b].y * h);
-      this.ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo((1 - lm[a].x) * w, lm[a].y * h);
+      ctx.lineTo((1 - lm[b].x) * w, lm[b].y * h);
+      ctx.stroke();
     }
 
-    this.ctx.fillStyle = '#fff5cc';
+    ctx.fillStyle = '#fff8dc';
     for (const p of lm) {
-      this.ctx.beginPath();
-      this.ctx.arc((1 - p.x) * w, p.y * h, 2.2, 0, Math.PI * 2);
-      this.ctx.fill();
+      ctx.beginPath();
+      ctx.arc((1 - p.x) * w, p.y * h, 2.3, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
   _interpretHand(lm, nowMs) {
     const dist = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
 
-    // Wrist = 0, Middle MCP = 9 (hand scale reference)
     const scale = Math.max(dist(0, 9), 0.08);
     const indexExt = dist(8, 0) / scale > 1.55;
     const middleExt = dist(12, 0) / scale > 1.55;
@@ -191,7 +277,6 @@ export class HandGestureController {
     const pinkyExt = dist(20, 0) / scale > 1.35;
     const pinchDist = dist(4, 8) / scale;
 
-    // Palm center mirrored X/Y for smooth aerial camera orbit
     const palmX = 1 - lm[9].x;
     const palmY = lm[9].y;
     if (this.prevHandX !== null) {
@@ -217,14 +302,12 @@ export class HandGestureController {
       gesture = 'VICTORY';
     }
 
-    // Continuous openness mapping for buttery explosion feel
     if (gesture === 'OPEN_PALM') {
       this.cb.onOpenPalm?.();
     } else if (gesture === 'FIST') {
       this.cb.onFist?.();
     }
 
-    // Discrete cooldown actions
     if (gesture !== this.lastGesture || nowMs - this.lastActionTime > 1250) {
       if (gesture === 'VICTORY' && nowMs - this.lastActionTime > 1100) {
         this.lastActionTime = nowMs;

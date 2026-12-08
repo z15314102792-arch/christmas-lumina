@@ -25,6 +25,7 @@ const gestureHud = document.getElementById('gestureHud');
 const gestureVideo = document.getElementById('gestureVideo');
 const gestureCanvas = document.getElementById('gestureCanvas');
 const gestureBadge = document.getElementById('gestureBadge');
+const btnPrivacy = document.getElementById('btnPrivacy');
 
 const engine = new ChristmasLuminaEngine(stage);
 const sound = new Soundscape();
@@ -224,6 +225,13 @@ btnHand.addEventListener('click', async () => {
   btnHand.classList.add('active');
   gestureHud.classList.add('visible');
   await handCtrl.toggle(gestureVideo, gestureCanvas);
+});
+
+btnPrivacy.addEventListener('click', () => {
+  const on = handCtrl.togglePrivacy();
+  btnPrivacy.classList.toggle('active', on);
+  btnPrivacy.textContent = on ? '🔒 隐私打码：开' : '🔓 隐私打码：关';
+  showToast(on ? '🔒 人物已重度打码，仅清晰显示手势' : '🔓 已切换为清晰摄像头画面', 2000);
 });
 
 // ============================================================================

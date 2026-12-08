@@ -6,54 +6,78 @@ export const SHAPE_MODES = [
     name: '星穹圣树',
     subtitle: 'LUMINA TREE',
     accent: '#f5d07a',
-    auroraA: '#0d4a42',
+    auroraA: '#0b443c',
     auroraB: '#d9a441',
     starScale: 1.0,
     starY: 4.55,
+    pointBoost: 1.08,
+    brightBoost: 1.12,
+    ornScale: 1.0,
+    globeAlpha: 0.0,
+    coreGlowAlpha: 0.0,
   },
   {
     id: 'heart',
     name: '星云炽心',
     subtitle: 'CELESTIAL HEART',
-    accent: '#ff6b93',
-    auroraA: '#5a1638',
-    auroraB: '#ff7b9c',
-    starScale: 0.45,
-    starY: 0.2,
+    accent: '#ff5e8e',
+    auroraA: '#541132',
+    auroraB: '#ff7096',
+    starScale: 0.36,
+    starY: 0.3,
+    pointBoost: 1.52,
+    brightBoost: 1.55,
+    ornScale: 0.4,
+    globeAlpha: 0.0,
+    coreGlowAlpha: 0.25,
   },
   {
     id: 'globe',
     name: '雪夜晶球',
     subtitle: 'CRYSTAL GLOBE',
-    accent: '#7ce8ff',
-    auroraA: '#0b3559',
-    auroraB: '#7ee8ff',
-    starScale: 0.55,
-    starY: 2.35,
+    accent: '#68e1ff',
+    auroraA: '#082c4e',
+    auroraB: '#6be0ff',
+    starScale: 0.56,
+    starY: 2.38,
+    pointBoost: 1.46,
+    brightBoost: 1.52,
+    ornScale: 0.34,
+    globeAlpha: 1.0,
+    coreGlowAlpha: 0.0,
   },
   {
     id: 'galaxy',
     name: '时空星河',
     subtitle: 'NEBULA GALAXY',
-    accent: '#c59bff',
-    auroraA: '#231651',
-    auroraB: '#7dd3fc',
-    starScale: 0.65,
-    starY: 0.0,
+    accent: '#c094ff',
+    auroraA: '#1d124a',
+    auroraB: '#60c8ff',
+    starScale: 0.0,
+    starY: 0.2,
+    pointBoost: 1.62,
+    brightBoost: 1.72,
+    ornScale: 0.36,
+    globeAlpha: 0.0,
+    coreGlowAlpha: 1.0,
   },
   {
     id: 'gift',
     name: '奇境礼盒',
     subtitle: 'MIRACLE GIFT',
-    accent: '#ff9e6d',
-    auroraA: '#4d1424',
-    auroraB: '#f7c86a',
-    starScale: 0.72,
-    starY: 3.15,
+    accent: '#ffad66',
+    auroraA: '#4a1020',
+    auroraB: '#f7c35c',
+    starScale: 0.62,
+    starY: 3.1,
+    pointBoost: 1.48,
+    brightBoost: 1.56,
+    ornScale: 0.42,
+    globeAlpha: 0.0,
+    coreGlowAlpha: 0.18,
   },
 ];
 
-// Deterministic fast PRNG so every session looks sculpted and crisp
 function mulberry32(seed) {
   return function () {
     let t = (seed += 0x6d2b79f5);
@@ -63,23 +87,20 @@ function mulberry32(seed) {
   };
 }
 
-function setColor(arr, idx, hex, variance = 0.06, rand) {
+function setColor(arr, idx, hex, variance = 0.05, rand) {
   const c = new THREE.Color(hex);
   const hsl = {};
   c.getHSL(hsl);
   c.setHSL(
-    (hsl.h + (rand() - 0.5) * variance * 0.6 + 1) % 1,
+    (hsl.h + (rand() - 0.5) * variance * 0.5 + 1) % 1,
     THREE.MathUtils.clamp(hsl.s + (rand() - 0.5) * variance, 0, 1),
-    THREE.MathUtils.clamp(hsl.l + (rand() - 0.5) * variance * 1.4, 0.08, 0.96)
+    THREE.MathUtils.clamp(hsl.l + (rand() - 0.5) * variance * 1.2, 0.12, 0.96)
   );
   arr[idx] = c.r;
   arr[idx + 1] = c.g;
   arr[idx + 2] = c.b;
 }
 
-/**
- * Generates positions, colors, sizes for all 5 particle formations + chaos explosion cloud
- */
 export function buildParticleFormations(count) {
   const rand = mulberry32(20261225);
   const formations = {};
@@ -96,94 +117,85 @@ export function buildParticleFormations(count) {
   for (let i = 0; i < count; i++) {
     const i3 = i * 3;
     delays[i] = rand();
-    sizes[i] = 0.55 + Math.pow(rand(), 2.2) * 2.1;
+    sizes[i] = 0.62 + Math.pow(rand(), 2.0) * 1.95;
 
-    // Chaos explosion target (wide spherical galaxy shell)
+    // Chaos explosion target
     const u = rand();
     const v = rand();
     const theta = u * Math.PI * 2;
     const phi = Math.acos(2 * v - 1);
-    const cr = 5.5 + Math.pow(rand(), 0.7) * 9.5;
+    const cr = 5.5 + Math.pow(rand(), 0.7) * 9.2;
     chaos[i3] = cr * Math.sin(phi) * Math.cos(theta);
     chaos[i3 + 1] = cr * Math.cos(phi) * 0.78 + 0.4;
     chaos[i3 + 2] = cr * Math.sin(phi) * Math.sin(theta);
 
     // ========================================================
-    // 1. LUMINA TREE (Luxury emerald-gold tiered cone + 3 golden ribbons + base ring)
+    // 1. LUMINA TREE (Luxury emerald-gold tiered cone + 3 golden ribbons)
     // ========================================================
     {
       const p = formations.tree;
       const col = colors.tree;
       const role = rand();
       if (role < 0.62) {
-        // Tiered luxury pine foliage
-        const h = Math.pow(rand(), 0.86); // denser near base
+        const h = Math.pow(rand(), 0.86);
         const y = h * 7.6 - 3.35;
         const tiers = 7.0;
         const tierPhase = (h * tiers) % 1.0;
         const tierFlare = 0.78 + 0.32 * Math.pow(1.0 - tierPhase, 1.4);
         const maxR = (1.0 - h) * 3.15 * tierFlare + 0.06;
-        // Concentrate near outer sculpted silhouette with soft inner volume
-        const rFactor = 0.42 + 0.58 * Math.pow(rand(), 0.42);
+        const rFactor = 0.45 + 0.55 * Math.pow(rand(), 0.4);
         const r = maxR * rFactor;
         const a = rand() * Math.PI * 2;
-        // Subtle branch droop
         const droop = (r / (maxR + 0.01)) * 0.24;
         p[i3] = Math.cos(a) * r;
         p[i3 + 1] = y - droop;
         p[i3 + 2] = Math.sin(a) * r;
 
-        if (rFactor > 0.90 && rand() < 0.25) {
-          // Delicate champagne gold frost tips
-          setColor(col, i3, rand() < 0.6 ? '#f5cb69' : '#7dd3fc', 0.06, rand);
+        if (rFactor > 0.88 && rand() < 0.28) {
+          setColor(col, i3, rand() < 0.65 ? '#ffd670' : '#7dd3fc', 0.06, rand);
         } else {
-          // Rich deep emerald & dark teal pine for crisp luxury contrast
-          const palette = ['#065f46', '#047857', '#0a8754', '#0b4f4a', '#10b981'];
+          const palette = ['#065f46', '#059669', '#10b981', '#0d7a5f', '#14b885'];
           setColor(col, i3, palette[Math.floor(rand() * palette.length)], 0.07, rand);
         }
-      } else if (role < 0.86) {
-        // 3 Luminous Champagne-Gold Spiral Ribbons
+      } else if (role < 0.88) {
         const strand = i % 3;
         const h = rand();
         const turns = 5.4;
         const angle = h * Math.PI * 2 * turns + (strand * Math.PI * 2) / 3;
         const radius = (1.0 - h) * 3.32 + 0.14;
-        const spread = (rand() - 0.5) * 0.18;
+        const spread = (rand() - 0.5) * 0.16;
         p[i3] = Math.cos(angle) * (radius + spread);
-        p[i3 + 1] = h * 7.5 - 3.25 + (rand() - 0.5) * 0.16;
+        p[i3 + 1] = h * 7.5 - 3.25 + (rand() - 0.5) * 0.14;
         p[i3 + 2] = Math.sin(angle) * (radius + spread);
-        const goldPalette = ['#fff6cc', '#ffd977', '#f5b841', '#ffdf8e'];
+        const goldPalette = ['#fff2b2', '#ffd766', '#f5b841', '#ffe38a'];
         setColor(col, i3, goldPalette[Math.floor(rand() * goldPalette.length)], 0.05, rand);
-        sizes[i] *= 1.15;
       } else if (role < 0.94) {
-        // Floating magic dust halo around tree
         const h = rand();
         const angle = rand() * Math.PI * 2;
         const r = (1.0 - h) * 3.8 + 0.8 + rand() * 1.4;
         p[i3] = Math.cos(angle) * r;
         p[i3 + 1] = h * 8.0 - 3.4;
         p[i3 + 2] = Math.sin(angle) * r;
-        setColor(col, i3, rand() < 0.55 ? '#ffdf85' : '#9ce8ff', 0.1, rand);
+        setColor(col, i3, rand() < 0.55 ? '#ffdf85' : '#8de4ff', 0.08, rand);
       } else {
-        // Glowing snow-ring pedestal under tree
         const ringR = 2.0 + rand() * 2.4;
         const a = rand() * Math.PI * 2;
         p[i3] = Math.cos(a) * ringR;
-        p[i3 + 1] = -3.45 + (rand() - 0.5) * 0.12;
+        p[i3 + 1] = -3.45 + (rand() - 0.5) * 0.1;
         p[i3 + 2] = Math.sin(a) * ringR;
-        setColor(col, i3, rand() < 0.6 ? '#ffe49e' : '#80e5ff', 0.08, rand);
+        setColor(col, i3, rand() < 0.6 ? '#ffe49e' : '#80e5ff', 0.06, rand);
       }
     }
 
     // ========================================================
-    // 2. CELESTIAL HEART (3D Parametric Beating Heart + Orbiting Rings)
+    // 2. CELESTIAL HEART (Sculpted High-Definition 3D Heart + Double Rim + Orbiting Rings)
     // ========================================================
     {
       const p = formations.heart;
       const col = colors.heart;
       const role = rand();
-      if (role < 0.82) {
-        // 3D volumetric parametric heart
+      if (role < 0.28) {
+        // Ultra-crisp glowing outer contour rim of the heart so silhouette pops instantly!
         const t = rand() * Math.PI * 2;
         const hx = 16 * Math.pow(Math.sin(t), 3);
         const hy =
@@ -191,79 +203,106 @@ export function buildParticleFormations(count) {
           5 * Math.cos(2 * t) -
           2 * Math.cos(3 * t) -
           Math.cos(4 * t);
-        // Sculpted 3D pillow thickness that tapers cleanly toward edges
-        const shell = Math.pow(rand(), 0.35);
+        const scale = 0.235;
+        p[i3] = hx * scale + (rand() - 0.5) * 0.12;
+        p[i3 + 1] = (hy + 1.5) * scale + 0.35 + (rand() - 0.5) * 0.12;
+        p[i3 + 2] = (rand() - 0.5) * 0.55;
+        setColor(col, i3, rand() < 0.5 ? '#ff94b8' : '#ffd89c', 0.05, rand);
+      } else if (role < 0.84) {
+        // Lush 3D pillow heart surface
+        const t = rand() * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(t), 3);
+        const hy =
+          13 * Math.cos(t) -
+          5 * Math.cos(2 * t) -
+          2 * Math.cos(3 * t) -
+          Math.cos(4 * t);
+        const shell = 0.35 + 0.65 * Math.pow(rand(), 0.42);
         const zSign = rand() < 0.5 ? 1 : -1;
         const zCurve = Math.sqrt(Math.max(0.0, 1.0 - shell * shell));
-        const scale = 0.215;
-        const x = hx * shell * scale;
-        const y = (hy * shell + 1.5) * scale + 0.25;
-        const z = zSign * zCurve * (4.6 + 2.2 * Math.sin(Math.abs(t))) * scale * (0.45 + 0.55 * rand());
+        const scale = 0.232;
+        p[i3] = hx * shell * scale + (rand() - 0.5) * 0.08;
+        p[i3 + 1] = (hy * shell + 1.5) * scale + 0.35 + (rand() - 0.5) * 0.08;
+        p[i3 + 2] = zSign * zCurve * (5.2 + 2.0 * Math.sin(Math.abs(t))) * scale * (0.65 + 0.35 * rand());
 
-        p[i3] = x + (rand() - 0.5) * 0.08;
-        p[i3 + 1] = y + (rand() - 0.5) * 0.08;
-        p[i3 + 2] = z + (rand() - 0.5) * 0.08;
-
-        const edgeGlow = shell > 0.86;
-        const heartPalette = edgeGlow
-          ? ['#ffbf69', '#ff7aa2', '#ffe0a3']
-          : ['#be123c', '#e11d48', '#f43f5e', '#9f1239', '#fb7185'];
-        setColor(col, i3, heartPalette[Math.floor(rand() * heartPalette.length)], 0.06, rand);
+        const heartPalette =
+          shell > 0.85
+            ? ['#ffb3c6', '#ffd29d', '#ff7aa2']
+            : ['#e11d48', '#ff2e63', '#fb376d', '#ff5c8a', '#ff7597'];
+        setColor(col, i3, heartPalette[Math.floor(rand() * heartPalette.length)], 0.05, rand);
       } else {
-        // Tilted golden stardust rings orbiting the heart
+        // Bright tilted rose-gold stardust rings orbiting the heart
         const ringIdx = i % 2;
         const a = rand() * Math.PI * 2;
-        const r = 3.95 + rand() * 0.95;
+        const r = 4.2 + rand() * 0.55;
         const rx = Math.cos(a) * r;
-        const ry = (rand() - 0.5) * 0.14;
+        const ry = (rand() - 0.5) * 0.1;
         const rz = Math.sin(a) * r;
-        const tilt = ringIdx === 0 ? 0.52 : -0.45;
-        const cosT = Math.cos(tilt);
-        const sinT = Math.sin(tilt);
+        const tilt = ringIdx === 0 ? 0.52 : -0.46;
         p[i3] = rx;
-        p[i3 + 1] = ry * cosT - rz * sinT + 0.35;
-        p[i3 + 2] = ry * sinT + rz * cosT;
-        setColor(col, i3, ringIdx === 0 ? '#ffe49e' : '#ffb3d1', 0.06, rand);
+        p[i3 + 1] = ry * Math.cos(tilt) - rz * Math.sin(tilt) + 0.35;
+        p[i3 + 2] = ry * Math.sin(tilt) + rz * Math.cos(tilt);
+        setColor(col, i3, ringIdx === 0 ? '#ffe08a' : '#ff8fb8', 0.05, rand);
       }
     }
 
     // ========================================================
-    // 3. CRYSTAL SNOW GLOBE (Glass Sphere + Inner Mini Tree + 6-Fold Snowflake Halo)
+    // 3. CRYSTAL SNOW GLOBE (Crisp Crystal Sphere + Glowing Inner Tree + 6-Fold Snowflake Base)
     // ========================================================
     {
       const p = formations.globe;
       const col = colors.globe;
       const role = rand();
-      if (role < 0.38) {
-        // Outer crystal glass sphere
-        const u = rand();
-        const v = rand();
-        const theta = u * Math.PI * 2;
-        const phi = Math.acos(2 * v - 1);
-        const r = 3.85 + (rand() - 0.5) * 0.06;
+      if (role < 0.36) {
+        // Sculpted outer crystal sphere with longitude/latitude frost ribs
+        const onRib = rand() < 0.32;
+        let theta, phi;
+        if (onRib) {
+          if (rand() < 0.55) {
+            // 12 crisp meridians
+            theta = (Math.floor(rand() * 12) * Math.PI) / 6 + (rand() - 0.5) * 0.05;
+            phi = Math.acos(2 * rand() - 1);
+          } else {
+            // Equator & tropic frost bands
+            theta = rand() * Math.PI * 2;
+            const band = Math.floor(rand() * 3) - 1;
+            phi = Math.PI / 2 + band * 0.55 + (rand() - 0.5) * 0.05;
+          }
+        } else {
+          theta = rand() * Math.PI * 2;
+          phi = Math.acos(2 * rand() - 1);
+        }
+        const r = 3.85 + (rand() - 0.5) * 0.04;
         p[i3] = r * Math.sin(phi) * Math.cos(theta);
         p[i3 + 1] = r * Math.cos(phi) + 0.35;
         p[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-        // Latitude shimmer (deep sapphire-ice glass so inner golden tree shines cleanly)
-        const rim = Math.abs(Math.cos(phi)) < 0.08 || Math.abs(Math.sin(theta * 6)) > 0.96;
-        setColor(col, i3, rim ? '#bae6fd' : '#0ea5e9', 0.06, rand);
-      } else if (role < 0.68) {
-        // Inner miniature golden-ice Christmas tree
+        setColor(col, i3, onRib ? '#d8f6ff' : '#38bdf8', 0.05, rand);
+      } else if (role < 0.72) {
+        // Vivid miniature emerald & gold tree inside the globe
         const h = Math.pow(rand(), 0.85);
-        const y = h * 4.1 - 1.9;
-        const maxR = (1.0 - h) * 1.85 + 0.05;
-        const r = maxR * (0.35 + 0.65 * Math.pow(rand(), 0.45));
-        const a = rand() * Math.PI * 2;
-        p[i3] = Math.cos(a) * r;
-        p[i3 + 1] = y;
-        p[i3 + 2] = Math.sin(a) * r;
-        setColor(col, i3, rand() < 0.45 ? '#ffe79e' : '#9cf0ff', 0.08, rand);
-      } else if (role < 0.85) {
-        // 6-fold geometric crystalline snowflake ring at equator
+        const y = h * 4.25 - 1.95;
+        const maxR = (1.0 - h) * 1.95 + 0.06;
+        const isRibbon = rand() < 0.32;
+        if (isRibbon) {
+          const ang = h * Math.PI * 9 + (i % 2) * Math.PI;
+          p[i3] = Math.cos(ang) * (maxR + 0.08);
+          p[i3 + 1] = y;
+          p[i3 + 2] = Math.sin(ang) * (maxR + 0.08);
+          setColor(col, i3, '#ffe48a', 0.04, rand);
+        } else {
+          const r = maxR * (0.4 + 0.6 * Math.pow(rand(), 0.42));
+          const a = rand() * Math.PI * 2;
+          p[i3] = Math.cos(a) * r;
+          p[i3 + 1] = y;
+          p[i3 + 2] = Math.sin(a) * r;
+          setColor(col, i3, rand() < 0.45 ? '#7ee8ff' : '#2dd4bf', 0.06, rand);
+        }
+      } else if (role < 0.90) {
+        // Razor-sharp 6-fold geometric crystalline snowflake pedestal
         const arm = Math.floor(rand() * 6);
         const baseAngle = (arm * Math.PI) / 3;
-        const dist = 1.4 + rand() * 3.1;
-        const isBranch = rand() < 0.45;
+        const dist = 0.6 + rand() * 3.7;
+        const isBranch = rand() < 0.46;
         let x, z;
         if (!isBranch) {
           x = Math.cos(baseAngle) * dist;
@@ -271,83 +310,115 @@ export function buildParticleFormations(count) {
         } else {
           const side = rand() < 0.5 ? 1 : -1;
           const bAngle = baseAngle + side * (Math.PI / 3);
-          const bLen = rand() * (0.95 * (1 - (dist - 1.4) / 3.5));
+          const bLen = rand() * (1.05 * (1 - dist / 4.8));
           x = Math.cos(baseAngle) * dist + Math.cos(bAngle) * bLen;
           z = Math.sin(baseAngle) * dist + Math.sin(bAngle) * bLen;
         }
         p[i3] = x;
-        p[i3 + 1] = -2.05 + (rand() - 0.5) * 0.14;
+        p[i3 + 1] = -2.05 + (rand() - 0.5) * 0.08;
         p[i3 + 2] = z;
-        setColor(col, i3, rand() < 0.5 ? '#e6fbff' : '#80dfff', 0.04, rand);
+        setColor(col, i3, rand() < 0.55 ? '#e0faff' : '#5cd6ff', 0.04, rand);
       } else {
-        // Swirling snow inside the globe
+        // Floating snow inside the sphere
         const r = Math.cbrt(rand()) * 3.45;
         const theta = rand() * Math.PI * 2;
         const phi = Math.acos(2 * rand() - 1);
         p[i3] = r * Math.sin(phi) * Math.cos(theta);
         p[i3 + 1] = r * Math.cos(phi) + 0.35;
         p[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-        setColor(col, i3, '#ffffff', 0.03, rand);
+        setColor(col, i3, '#e0f7ff', 0.03, rand);
       }
     }
 
     // ========================================================
-    // 4. NEBULA GALAXY (4-Arm Logarithmic Spiral Galaxy)
+    // 4. NEBULA GALAXY (Dramatic 60° Tilted 4-Arm Grand Spiral Galaxy + Blazing Core)
     // ========================================================
     {
       const p = formations.galaxy;
       const col = colors.galaxy;
-      const armCount = 4;
-      const arm = i % armCount;
-      const dist = Math.pow(rand(), 1.25) * 6.4;
-      const spin = dist * 1.05;
-      const branchAngle = (arm / armCount) * Math.PI * 2;
-      const scatter = (0.18 + dist * 0.11);
-      const rx = (rand() - 0.5) * scatter * 2.2;
-      const ry = (rand() - 0.5) * (0.95 / (1 + dist * 0.35) + 0.18);
-      const rz = (rand() - 0.5) * scatter * 2.2;
+      const role = rand();
+      let gx, gy, gz;
 
-      const gx = Math.cos(branchAngle + spin) * dist + rx;
-      const gy = ry;
-      const gz = Math.sin(branchAngle + spin) * dist + rz;
+      if (role < 0.16) {
+        // Dense blazing golden galactic core bulge
+        const r = Math.pow(rand(), 1.6) * 1.45;
+        const a = rand() * Math.PI * 2;
+        const phi = Math.acos(2 * rand() - 1);
+        gx = r * Math.sin(phi) * Math.cos(a);
+        gy = r * Math.cos(phi) * 0.48;
+        gz = r * Math.sin(phi) * Math.sin(a);
+        setColor(col, i3, rand() < 0.6 ? '#fff3c4' : '#ffcf6e', 0.04, rand);
+      } else if (role < 0.88) {
+        // 4 razor-defined grand spiral arms (tight scatter so dark cosmic lanes stand out!)
+        const armCount = 4;
+        const arm = i % armCount;
+        const dist = 0.75 + Math.pow(rand(), 0.92) * 5.65;
+        const spin = dist * 1.18;
+        const branchAngle = (arm / armCount) * Math.PI * 2;
+        // Tight arm spine + soft nebula fringe
+        const armWidth = (0.08 + dist * 0.065) * (rand() < 0.68 ? 0.45 : 1.45);
+        const angleNoise = (rand() - 0.5) * armWidth;
+        const ang = branchAngle + spin + angleNoise;
+        gx = Math.cos(ang) * dist;
+        gz = Math.sin(ang) * dist;
+        gy = (rand() - 0.5) * (0.45 / (1 + dist * 0.35) + 0.08);
 
-      // Tilt galaxy gracefully toward camera
-      const tilt = 0.42;
-      p[i3] = gx;
-      p[i3 + 1] = gy * Math.cos(tilt) - gz * Math.sin(tilt) + 0.2;
-      p[i3 + 2] = gy * Math.sin(tilt) + gz * Math.cos(tilt);
-
-      const tDist = Math.min(dist / 6.2, 1.0);
-      if (tDist < 0.22) {
-        setColor(col, i3, '#fff5d1', 0.04, rand);
-      } else if (tDist < 0.55) {
-        setColor(col, i3, rand() < 0.5 ? '#ffca6b' : '#b48bff', 0.08, rand);
+        const tDist = Math.min((dist - 0.75) / 5.6, 1.0);
+        if (tDist < 0.25) {
+          setColor(col, i3, rand() < 0.55 ? '#ffe394' : '#ff9fd0', 0.05, rand);
+        } else if (tDist < 0.62) {
+          setColor(col, i3, rand() < 0.5 ? '#c084fc' : '#60a5fa', 0.06, rand);
+        } else {
+          setColor(col, i3, rand() < 0.55 ? '#38bdf8' : '#a78bfa', 0.07, rand);
+        }
       } else {
-        setColor(col, i3, rand() < 0.55 ? '#66c7ff' : '#d58cff', 0.09, rand);
+        // Outer luminous cosmic halo ring & star clusters
+        const a = rand() * Math.PI * 2;
+        const r = 5.4 + rand() * 1.4;
+        gx = Math.cos(a) * r;
+        gz = Math.sin(a) * r;
+        gy = (rand() - 0.5) * 0.45;
+        setColor(col, i3, rand() < 0.5 ? '#7dd3fc' : '#e879f9', 0.06, rand);
       }
+
+      // Dramatic 62-degree showcase tilt facing the mobile viewer so spiral arms read immediately!
+      const tilt = 1.06;
+      const cosT = Math.cos(tilt);
+      const sinT = Math.sin(tilt);
+      p[i3] = gx;
+      p[i3 + 1] = gy * cosT - gz * sinT + 0.35;
+      p[i3 + 2] = gy * sinT + gz * cosT;
     }
 
     // ========================================================
-    // 5. MIRACLE GIFT (Luxury Glowing Box + Cross Ribbons + Bow + Fountain)
+    // 5. MIRACLE GIFT (Razor-Crisp Glowing Red-Gold Box + Thick Ribbons + 3D Bow + Fountain)
     // ========================================================
     {
       const p = formations.gift;
       const col = colors.gift;
       const role = rand();
-      const half = 2.05;
-      if (role < 0.52) {
-        // Cube faces of luxury crimson-gold gift box
+      const half = 2.15;
+      if (role < 0.24) {
+        // Crisp luminous golden-red wireframe edges of the cube so box structure pops cleanly!
+        const edge = Math.floor(rand() * 12);
+        const s = (rand() * 2 - 1) * half;
+        const e1 = edge % 4;
+        const sx = e1 === 0 || e1 === 1 ? half : -half;
+        const sy = e1 === 0 || e1 === 2 ? half : -half;
+        let x, y, z;
+        if (edge < 4) { x = sx; y = sy; z = s; }
+        else if (edge < 8) { x = sx; y = s; z = sy; }
+        else { x = s; y = sx; z = sy; }
+        p[i3] = x + (rand() - 0.5) * 0.06;
+        p[i3 + 1] = y - 0.65 + (rand() - 0.5) * 0.06;
+        p[i3 + 2] = z + (rand() - 0.5) * 0.06;
+        setColor(col, i3, '#ffdf85', 0.04, rand);
+      } else if (role < 0.64) {
+        // Cube faces + bold golden cross ribbons
         const face = Math.floor(rand() * 6);
-        let u = (rand() * 2 - 1) * half;
-        let v = (rand() * 2 - 1) * half;
-        // Edge emphasis for crisp geometry
-        if (rand() < 0.28) {
-          if (rand() < 0.5) u = Math.sign(u || 1) * half;
-          else v = Math.sign(v || 1) * half;
-        }
-        let x = 0,
-          y = 0,
-          z = 0;
+        const u = (rand() * 2 - 1) * half;
+        const v = (rand() * 2 - 1) * half;
+        let x = 0, y = 0, z = 0;
         if (face === 0) { x = half; y = u; z = v; }
         else if (face === 1) { x = -half; y = u; z = v; }
         else if (face === 2) { x = u; y = half; z = v; }
@@ -355,46 +426,39 @@ export function buildParticleFormations(count) {
         else if (face === 4) { x = u; y = v; z = half; }
         else { x = u; y = v; z = -half; }
 
-        // Check if on golden cross ribbon strip
-        const onRibbon =
-          (Math.abs(x) < 0.42 && Math.abs(z) <= half + 0.05) ||
-          (Math.abs(z) < 0.42 && Math.abs(x) <= half + 0.05);
-
+        const onRibbon = Math.abs(x) < 0.48 || Math.abs(z) < 0.48;
         p[i3] = x;
         p[i3 + 1] = y - 0.65;
         p[i3 + 2] = z;
 
         if (onRibbon) {
-          setColor(col, i3, rand() < 0.5 ? '#fff3b8' : '#ffc94d', 0.05, rand);
+          setColor(col, i3, rand() < 0.5 ? '#fff1a8' : '#ffc947', 0.04, rand);
         } else {
-          setColor(col, i3, rand() < 0.6 ? '#c81d4e' : '#96123b', 0.08, rand);
+          setColor(col, i3, rand() < 0.6 ? '#e11d48' : '#be123c', 0.06, rand);
         }
-      } else if (role < 0.78) {
-        // Sculpted 3D Double Bow on top of the gift box
+      } else if (role < 0.84) {
+        // Bold sculpted 3D double-loop golden bow on top
         const loop = i % 4;
         const baseA = (loop * Math.PI) / 2 + Math.PI / 4;
         const t = rand() * Math.PI * 2;
-        const loopR = 1.15 * Math.sin(t * 0.5);
-        const lx = Math.cos(t) * 0.65 + 0.75;
-        const ly = Math.sin(t) * 0.58 + 0.45;
-        const lz = (rand() - 0.5) * 0.34;
-        const rx = lx * Math.cos(baseA) - lz * Math.sin(baseA);
-        const rz = lx * Math.sin(baseA) + lz * Math.cos(baseA);
-        p[i3] = rx * (0.85 + 0.25 * Math.abs(loopR));
+        const lx = Math.cos(t) * 0.78 + 0.88;
+        const ly = Math.sin(t) * 0.68 + 0.55;
+        const lz = (rand() - 0.5) * 0.3;
+        p[i3] = lx * Math.cos(baseA) - lz * Math.sin(baseA);
         p[i3 + 1] = ly + half - 0.62;
-        p[i3 + 2] = rz * (0.85 + 0.25 * Math.abs(loopR));
-        setColor(col, i3, rand() < 0.55 ? '#ffe794' : '#ffbf47', 0.06, rand);
+        p[i3 + 2] = lx * Math.sin(baseA) + lz * Math.cos(baseA);
+        setColor(col, i3, rand() < 0.55 ? '#ffec99' : '#ffbe3d', 0.05, rand);
       } else {
-        // Joyful stardust fountain bursting upward from the box
+        // Celebratory golden stardust fountain erupting above the bow
         const t = rand();
         const a = rand() * Math.PI * 2;
-        const spread = Math.pow(t, 0.7) * 3.1;
-        const arcY = 2.0 + t * 3.4 - Math.pow(t, 2.2) * 2.1;
+        const spread = Math.pow(t, 0.72) * 3.1;
+        const arcY = 2.05 + t * 3.3 - Math.pow(t, 2.2) * 1.9;
         p[i3] = Math.cos(a) * spread;
-        p[i3 + 1] = arcY - 0.2;
+        p[i3 + 1] = arcY - 0.15;
         p[i3 + 2] = Math.sin(a) * spread;
-        const fPal = ['#fff4ba', '#ffd166', '#ff758f', '#80e5ff'];
-        setColor(col, i3, fPal[Math.floor(rand() * fPal.length)], 0.08, rand);
+        const fPal = ['#fff2a8', '#ffd166', '#ff6b93', '#7ce8ff'];
+        setColor(col, i3, fPal[Math.floor(rand() * fPal.length)], 0.06, rand);
       }
     }
   }
@@ -402,9 +466,6 @@ export function buildParticleFormations(count) {
   return { formations, colors, sizes, delays, chaos };
 }
 
-/**
- * Generates target positions & scales for InstancedMesh luxury 3D ornaments across all 5 modes
- */
 export function buildOrnamentTargets(count) {
   const rand = mulberry32(998877);
   const targets = {};
@@ -421,7 +482,6 @@ export function buildOrnamentTargets(count) {
     scales[i] = 0.65 + rand() * 0.85;
     phases[i] = rand() * Math.PI * 2;
 
-    // Chaos drift position
     const a = rand() * Math.PI * 2;
     const phi = Math.acos(2 * rand() - 1);
     const cr = 5.2 + rand() * 7.8;
@@ -429,7 +489,7 @@ export function buildOrnamentTargets(count) {
     chaos[i3 + 1] = cr * Math.cos(phi) * 0.72 + 0.3;
     chaos[i3 + 2] = cr * Math.sin(phi) * Math.sin(a);
 
-    // 1. Tree: nestled elegantly along outer golden spiral branches
+    // 1. Tree: lush ornaments nestled around pine spiral
     {
       const h = 0.06 + rand() * 0.86;
       const r = (1.0 - h) * 3.05 + 0.16;
@@ -439,46 +499,46 @@ export function buildOrnamentTargets(count) {
       targets.tree[i3 + 2] = Math.sin(ang) * r;
     }
 
-    // 2. Heart: orbiting diamond guardian rings around the heart
+    // 2. Heart: delicate miniature jewels far outside on the orbiting rings (never blocking the heart!)
     {
-      const ang = (i / count) * Math.PI * 2 * 3 + rand() * 0.4;
-      const r = 3.7 + rand() * 1.45;
-      const tilt = i % 2 === 0 ? 0.55 : -0.48;
+      const ang = (i / count) * Math.PI * 2 * 3 + rand() * 0.3;
+      const r = 4.45 + rand() * 1.1;
+      const tilt = i % 2 === 0 ? 0.52 : -0.46;
       const rx = Math.cos(ang) * r;
       const rz = Math.sin(ang) * r;
-      const ry = (rand() - 0.5) * 0.55;
+      const ry = (rand() - 0.5) * 0.35;
       targets.heart[i3] = rx;
-      targets.heart[i3 + 1] = ry * Math.cos(tilt) - rz * Math.sin(tilt) + 0.3;
+      targets.heart[i3 + 1] = ry * Math.cos(tilt) - rz * Math.sin(tilt) + 0.35;
       targets.heart[i3 + 2] = ry * Math.sin(tilt) + rz * Math.cos(tilt);
     }
 
-    // 3. Globe: floating crystal satellites around the snow globe equator
+    // 3. Globe: tiny icy crystal satellites orbiting cleanly OUTSIDE the 3.85 glass sphere
     {
       const ang = rand() * Math.PI * 2;
-      const r = 4.35 + rand() * 1.1;
+      const r = 4.55 + rand() * 1.2;
       targets.globe[i3] = Math.cos(ang) * r;
-      targets.globe[i3 + 1] = (rand() - 0.5) * 2.2 + 0.25;
+      targets.globe[i3 + 1] = (rand() - 0.5) * 1.6 + 0.25;
       targets.globe[i3 + 2] = Math.sin(ang) * r;
     }
 
-    // 4. Galaxy: zero-gravity floating jewels along spiral arms
+    // 4. Galaxy: tiny starlight jewels aligned with the 62° tilted 4 spiral arms
     {
       const arm = i % 4;
       const dist = 1.6 + rand() * 4.8;
-      const ang = (arm / 4) * Math.PI * 2 + dist * 1.05 + (rand() - 0.5) * 0.5;
+      const ang = (arm / 4) * Math.PI * 2 + dist * 1.18 + (rand() - 0.5) * 0.32;
       const gx = Math.cos(ang) * dist;
       const gz = Math.sin(ang) * dist;
-      const gy = (rand() - 0.5) * 1.2;
-      const tilt = 0.42;
+      const gy = (rand() - 0.5) * 0.5;
+      const tilt = 1.06;
       targets.galaxy[i3] = gx;
-      targets.galaxy[i3 + 1] = gy * Math.cos(tilt) - gz * Math.sin(tilt) + 0.2;
+      targets.galaxy[i3 + 1] = gy * Math.cos(tilt) - gz * Math.sin(tilt) + 0.35;
       targets.galaxy[i3 + 2] = gy * Math.sin(tilt) + gz * Math.cos(tilt);
     }
 
-    // 5. Gift: celebratory floating gems & boxes circling the gift fountain
+    // 5. Gift: floating mini jewels orbiting outside the gift box
     {
       const ang = rand() * Math.PI * 2;
-      const r = 2.9 + rand() * 1.8;
+      const r = 3.55 + rand() * 1.5;
       targets.gift[i3] = Math.cos(ang) * r;
       targets.gift[i3 + 1] = -1.6 + rand() * 4.8;
       targets.gift[i3 + 2] = Math.sin(ang) * r;
