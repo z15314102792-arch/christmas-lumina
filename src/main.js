@@ -175,6 +175,9 @@ const handCtrl = new HandGestureController({
     gestureBadge.textContent = msg.slice(0, 14);
     showToast(msg, 2400);
   },
+  onBadge(text) {
+    gestureBadge.textContent = text;
+  },
   onError(msg) {
     gestureHud.classList.remove('visible');
     btnHand.classList.remove('active');
