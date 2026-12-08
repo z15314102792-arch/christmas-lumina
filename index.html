@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#040712" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>星穹圣诞 · Christmas Lumina</title>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div class="vignette"></div>
+
+    <!-- Minimal cinematic top bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-eyebrow">MERRY CHRISTMAS · 2026</span>
+        <h1 class="brand-title" id="modeTitle">星穹圣树</h1>
+        <span class="brand-sub" id="modeSub">LUMINA TREE</span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-pill" id="btnSound" aria-label="音景开关" title="圣诞音景">🔇</button>
+        <button class="icon-pill" id="btnGuide" aria-label="手法指南" title="玩法手法">✦</button>
+      </div>
+    </header>
+
+    <!-- Optional AI Hand Gesture preview -->
+    <div class="gesture-hud" id="gestureHud">
+      <video id="gestureVideo" playsinline muted></video>
+      <canvas id="gestureCanvas" width="160" height="120"></canvas>
+      <div class="gesture-badge" id="gestureBadge">隔空识别中</div>
+    </div>
+
+    <!-- Right quick-action tricks rail -->
+    <aside class="action-rail" aria-label="特效手法">
+      <button class="rail-btn" id="btnExplode" title="星尘爆散/聚合">
+        <span class="ico">💥</span>
+        <span class="lbl">星尘散</span>
+      </button>
+      <button class="rail-btn" id="btnFirework" title="极光烟花流星雨">
+        <span class="ico">🎆</span>
+        <span class="lbl">流星雨</span>
+      </button>
+      <button class="rail-btn" id="btnShow" title="导演自动巡演">
+        <span class="ico">🎬</span>
+        <span class="lbl">巡演</span>
+      </button>
+      <button class="rail-btn" id="btnHand" title="前置摄像头 AI 隔空手势">
+        <span class="ico">✋</span>
+        <span class="lbl">隔空控</span>
+      </button>
+    </aside>
+
+    <!-- Bottom 5-form glass dock -->
+    <nav class="bottom-dock" id="modeDock" aria-label="3D 形态切换">
+      <button class="mode-btn active" data-mode="0"><span class="m-ico">🎄</span>圣树</button>
+      <button class="mode-btn" data-mode="1"><span class="m-ico">❤️</span>炽心</button>
+      <button class="mode-btn" data-mode="2"><span class="m-ico">❄️</span>晶球</button>
+      <button class="mode-btn" data-mode="3"><span class="m-ico">🌌</span>星河</button>
+      <button class="mode-btn" data-mode="4"><span class="m-ico">🎁</span>礼盒</button>
+    </nav>
+
+    <!-- Fingertip hold-charge luminous halo -->
+    <div class="charge-ring" id="chargeRing"></div>
+
+    <!-- Ephemeral feedback pill -->
+    <div class="toast" id="toast">双指张开撕裂星河 · 长按蓄力放烟花 · 双击变身</div>
+
+    <!-- Gesture & trick manual modal -->
+    <div class="guide-modal" id="guideModal">
+      <div class="guide-card">
+        <h2>✨ 互动手法大全</h2>
+        <ul class="guide-list">
+          <li>
+            <span class="g-ico">👆</span>
+            <div><strong>单指滑转</strong>：360° 轨道运镜，指尖自带金色星尘拖尾</div>
+          </li>
+          <li>
+            <span class="g-ico">🤏</span>
+            <div><strong>双指张开 / 捏合</strong>：将圣诞树实时撕裂成漫天星河，捏合瞬间引力重组</div>
+          </li>
+          <li>
+            <span class="g-ico">🔥</span>
+            <div><strong>长按蓄力 → 松手</strong>：指尖生成金色引力漩涡，松手引爆全屏极光烟花</div>
+          </li>
+          <li>
+            <span class="g-ico">⚡</span>
+            <div><strong>双击屏幕</strong>：丝滑粒子涡旋变形（圣树 / 炽心 / 晶球 / 星河 / 礼盒）</div>
+          </li>
+          <li>
+            <span class="g-ico">📱</span>
+            <div><strong>摇一摇手机</strong>：召唤圣诞暴风雪与满天流星雨（支持倾斜裸眼视差）</div>
+          </li>
+          <li>
+            <span class="g-ico">✋</span>
+            <div><strong>AI 隔空控（可选）</strong>：张掌爆星河、握拳聚树、比耶 ✌️ 变身炽心、捏合 👌 放烟花</div>
+          </li>
+        </ul>
+        <button class="guide-close" id="btnGuideClose">进入星穹</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
